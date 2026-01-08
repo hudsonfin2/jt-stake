@@ -1,329 +1,74 @@
-import axios from 'axios';
+import { gotScraping } from 'got-scraping';
 
 const STAKE_API_URL = 'https://stake.ac/_api/graphql';
 
-// Sport IDs for Stake.com
-export const STAKE_SPORTS = {
-  SOCCER: 'soccer',
-  BASKETBALL: 'basketball',
-  TENNIS: 'tennis',
-  ICE_HOCKEY: 'ice-hockey',
-  AMERICAN_FOOTBALL: 'american-football',
-  BASEBALL: 'baseball',
-  MMA: 'mma',
-  BOXING: 'boxing',
-  ESPORTS_DOTA: 'dota-2',
-  ESPORTS_CS: 'counter-strike',
-  ESPORTS_LOL: 'league-of-legends',
-  VOLLEYBALL: 'volleyball',
-  HANDBALL: 'handball',
-  TABLE_TENNIS: 'table-tennis',
-};
-
-const HEADERS = {
-  'accept': '*/*',
-  'x-language': 'en',
-  'content-type': 'application/json',
-  'Origin': 'https://stake.ac',
-  'Referer': 'https://stake.ac/',
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-};
-
-// GraphQL query for upcoming fixtures
-const UPCOMING_FIXTURES_QUERY = `
-query SportFixtureList($type: SportSearchEnum!, $sportId: String!, $groups: String!, $limit: Int!, $offset: Int!) {
-  sport(sportId: $sportId) {
-    id
-    name
-    fixtureCount(type: $type)
-    fixtureList(type: $type, limit: $limit, offset: $offset) {
-      ...FixturePreview
-      groups(groups: [$groups], status: [active, suspended, deactivated]) {
-        ...GroupFixture
-        __typename
-      }
-      __typename
-    }
-    __typename
-  }
-}
-
-fragment FixturePreview on SportFixture {
-  id
-  status
-  slug
-  marketCount(status: [active, suspended])
-  data {
-    ...FixtureDataMatch
-    __typename
-  }
-  tournament {
-    ...TournamentTree
-    __typename
-  }
-  eventStatus {
-    ...FixtureEventStatus
-    __typename
-  }
-  __typename
-}
-
-fragment FixtureDataMatch on SportFixtureDataMatch {
-  startTime
-  competitors {
-    ...Competitor
-    __typename
-  }
-  __typename
-}
-
-fragment Competitor on SportFixtureCompetitor {
-  name
-  extId
-  countryCode
-  abbreviation
-  __typename
-}
-
-fragment TournamentTree on SportTournament {
-  id
-  name
-  slug
-  category {
-    id
-    name
-    slug
-    sport {
-      id
-      name
-      slug
-      __typename
-    }
-    __typename
-  }
-  __typename
-}
-
-fragment FixtureEventStatus on SportFixtureEventStatus {
-  homeScore
-  awayScore
-  matchStatus
-  clock {
-    matchTime
-    remainingTime
-    __typename
-  }
-  periodScores {
-    homeScore
-    awayScore
-    matchStatus
-    __typename
-  }
-  __typename
-}
-
-fragment GroupFixture on SportGroup {
-  ...Group
-  templates {
-    ...Template
-    markets {
-      ...MarketFragment
-      __typename
-    }
-    __typename
-  }
-  __typename
-}
-
-fragment Group on SportGroup {
-  name
-  translation
-  rank
-  __typename
-}
-
-fragment Template on SportGroupTemplate {
-  extId
-  rank
-  __typename
-}
-
-fragment MarketFragment on SportMarket {
-  id
-  name
-  status
-  extId
-  specifiers
-  outcomes {
-    id
-    active
-    name
-    odds
-    __typename
-  }
-  __typename
-}
-`;
-
-// GraphQL query for live fixtures
-const LIVE_FIXTURES_QUERY = `
-query liveSportFixtureList($sportId: String!, $groups: String!, $tournamentLimit: Int = 25) {
-  sport(sportId: $sportId) {
-    id
-    tournamentList(type: live, limit: $tournamentLimit) {
-      ...TournamentTreeFragment
-      fixtureList(type: live) {
-        ...FixturePreviewFragment
-        groups(groups: [$groups], status: [active, suspended, deactivated]) {
-          ...GroupFixtureFragment
-          __typename
-        }
-        __typename
-      }
-      __typename
-    }
-    __typename
-  }
-}
-
-fragment GroupFixtureFragment on SportGroup {
-  ...Group
-  templates {
-    ...TemplateFragment
-    markets {
-      ...MarketFragment
-      __typename
-    }
-    __typename
-  }
-  __typename
-}
-
-fragment MarketFragment on SportMarket {
-  id
-  name
-  status
-  extId
-  specifiers
-  outcomes {
-    id
-    active
-    name
-    odds
-    __typename
-  }
-  __typename
-}
-
-fragment TemplateFragment on SportGroupTemplate {
-  extId
-  rank
-  __typename
-}
-
-fragment Group on SportGroup {
-  name
-  translation
-  rank
-  __typename
-}
-
-fragment FixturePreviewFragment on SportFixture {
-  id
-  extId
-  status
-  slug
-  marketCount(status: [active, suspended])
-  data {
-    ...FixtureDataMatchFragment
-    __typename
-  }
-  eventStatus {
-    ...FixtureEventStatus
-    __typename
-  }
-  tournament {
-    ...TournamentTreeFragment
-    __typename
-  }
-  __typename
-}
-
-fragment FixtureDataMatchFragment on SportFixtureDataMatch {
-  startTime
-  competitors {
-    ...CompetitorFragment
-    __typename
-  }
-  __typename
-}
-
-fragment CompetitorFragment on SportFixtureCompetitor {
-  name
-  extId
-  countryCode
-  abbreviation
-  __typename
-}
-
-fragment FixtureEventStatus on SportFixtureEventStatus {
-  homeScore
-  awayScore
-  matchStatus
-  clock {
-    matchTime
-    remainingTime
-    __typename
-  }
-  periodScores {
-    homeScore
-    awayScore
-    matchStatus
-    __typename
-  }
-  __typename
-}
-
-fragment TournamentTreeFragment on SportTournament {
-  id
-  name
-  slug
-  category {
-    id
-    name
-    slug
-    sport {
-      id
-      name
-      slug
-      __typename
-    }
-    __typename
-  }
-  __typename
-}
-`;
-
-// Query to get all sports with fixture counts
+// GraphQL Queries
 const SPORTS_LIST_QUERY = `
 query SportList {
-  sports {
+  sportList {
     id
     name
     slug
-    position
-    fixtureCount(type: upcoming)
-    liveFixtureCount: fixtureCount(type: live)
-    __typename
   }
 }
 `;
 
+const FIXTURES_QUERY = `
+query SportFixtures($sportId: String!, $limit: Int!, $offset: Int!) {
+  sport(sportId: $sportId) {
+    id
+    name
+    slug
+    fixtureList(type: all, limit: $limit, offset: $offset) {
+      id
+      slug
+      status
+      data {
+        ... on SportFixtureDataMatch {
+          startTime
+          competitors {
+            name
+          }
+        }
+      }
+      groups(groups: ["winner"]) {
+        templates {
+          markets {
+            id
+            name
+            status
+            outcomes {
+              id
+              name
+              odds
+              active
+            }
+          }
+        }
+      }
+      tournament {
+        id
+        name
+        slug
+        category {
+          id
+          name
+          slug
+          sport {
+            id
+            name
+            slug
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+// Types
 export interface StakeCompetitor {
   name: string;
-  extId: string;
-  countryCode: string;
-  abbreviation: string;
 }
 
 export interface StakeOutcome {
@@ -337,8 +82,6 @@ export interface StakeMarket {
   id: string;
   name: string;
   status: string;
-  extId: string;
-  specifiers: string;
   outcomes: StakeOutcome[];
 }
 
@@ -346,188 +89,192 @@ export interface StakeFixture {
   id: string;
   status: string;
   slug: string;
-  marketCount: number;
-  data: {
-    startTime: string;
-    competitors: StakeCompetitor[];
+  data?: {
+    startTime?: string;
+    competitors?: StakeCompetitor[];
   };
-  tournament: {
+  groups?: {
+    templates?: {
+      markets?: StakeMarket[];
+    }[];
+  }[];
+  tournament?: {
     id: string;
     name: string;
     slug: string;
-    category: {
+    category?: {
       id: string;
       name: string;
       slug: string;
-      sport: {
+      sport?: {
         id: string;
         name: string;
         slug: string;
       };
     };
   };
-  eventStatus?: {
-    homeScore: number;
-    awayScore: number;
-    matchStatus: string;
-    clock?: {
-      matchTime: string;
-      remainingTime: string;
-    };
-    periodScores?: {
-      homeScore: number;
-      awayScore: number;
-      matchStatus: string;
-    }[];
-  };
-  groups?: {
-    name: string;
-    templates: {
-      markets: StakeMarket[];
-    }[];
-  }[];
 }
 
 export interface StakeSport {
   id: string;
   name: string;
   slug: string;
-  position: number;
-  fixtureCount: number;
-  liveFixtureCount: number;
 }
 
+// Only main sports to scan (user requested)
+// Soccer, Ice Hockey, Tennis, Basketball, CS2
+const ALL_STAKE_SPORTS: StakeSport[] = [
+  { id: '5b4b60b9-ed95-41e7-97e3-f33aa172cf12', name: 'Soccer', slug: 'soccer' },
+  { id: 'e048e3a5-3742-490f-ac00-5b5f0d40b031', name: 'Ice Hockey', slug: 'ice-hockey' },
+  { id: '8c7aea57-e9b1-414f-a095-206740716b4f', name: 'Tennis', slug: 'tennis' },
+  { id: '285d2c11-61ff-4d65-97e8-1bad9fdfa2c0', name: 'Basketball', slug: 'basketball' },
+  { id: '0159ee25-ef86-49f4-a01c-1b5040a98e05', name: 'CS2', slug: 'counter-strike' },
+];
+
+// Make GraphQL request using got-scraping
+async function makeRequest(body: object): Promise<any> {
+  const response = await gotScraping({
+    url: STAKE_API_URL,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'x-language': 'en',
+      'Origin': 'https://stake.ac',
+      'Referer': 'https://stake.ac/sports/home',
+    },
+    body: JSON.stringify(body),
+    headerGeneratorOptions: {
+      browsers: ['chrome'],
+      operatingSystems: ['windows'],
+      devices: ['desktop'],
+    },
+    timeout: {
+      request: 30000,
+    },
+  });
+
+  if (response.body.includes('Just a moment')) {
+    throw new Error('Cloudflare challenge detected');
+  }
+
+  return JSON.parse(response.body);
+}
+
+// Fetch sports list
 export async function fetchStakeSports(): Promise<StakeSport[]> {
   try {
-    const response = await axios.post(
-      STAKE_API_URL,
-      {
-        operationName: 'SportList',
-        variables: {},
-        query: SPORTS_LIST_QUERY,
-      },
-      { headers: HEADERS, timeout: 10000 }
-    );
+    const result = await makeRequest({
+      operationName: 'SportList',
+      variables: {},
+      query: SPORTS_LIST_QUERY,
+    });
 
-    return response.data?.data?.sports || [];
+    return result?.data?.sportList || [];
   } catch (error) {
     console.error('Error fetching Stake sports:', error);
     return [];
   }
 }
 
-export async function fetchStakeUpcomingFixtures(
+// Fetch fixtures for a sport with pagination
+export async function fetchStakeFixtures(
   sportId: string,
-  limit: number = 50,
-  offset: number = 0
+  maxFixtures: number = 200
 ): Promise<StakeFixture[]> {
+  const allFixtures: StakeFixture[] = [];
+  const pageSize = 50; // API max limit
+  let offset = 0;
+
   try {
-    const response = await axios.post(
-      STAKE_API_URL,
-      {
-        operationName: 'SportFixtureList',
+    while (allFixtures.length < maxFixtures) {
+      const result = await makeRequest({
+        operationName: 'SportFixtures',
         variables: {
-          type: 'upcoming',
           sportId,
-          groups: 'winner',
-          limit,
+          limit: pageSize,
           offset,
         },
-        query: UPCOMING_FIXTURES_QUERY,
-      },
-      { headers: HEADERS, timeout: 15000 }
-    );
+        query: FIXTURES_QUERY,
+      });
 
-    return response.data?.data?.sport?.fixtureList || [];
-  } catch (error) {
-    console.error(`Error fetching Stake upcoming fixtures for ${sportId}:`, error);
-    return [];
-  }
-}
-
-export async function fetchStakeLiveFixtures(sportId: string): Promise<StakeFixture[]> {
-  try {
-    const response = await axios.post(
-      STAKE_API_URL,
-      {
-        operationName: 'liveSportFixtureList',
-        variables: {
-          sportId,
-          groups: 'winner',
-          tournamentLimit: 50,
-        },
-        query: LIVE_FIXTURES_QUERY,
-      },
-      { headers: HEADERS, timeout: 15000 }
-    );
-
-    const tournaments = response.data?.data?.sport?.tournamentList || [];
-    const fixtures: StakeFixture[] = [];
-
-    for (const tournament of tournaments) {
-      if (tournament.fixtureList) {
-        for (const fixture of tournament.fixtureList) {
-          fixtures.push({
-            ...fixture,
-            tournament: {
-              id: tournament.id,
-              name: tournament.name,
-              slug: tournament.slug,
-              category: tournament.category,
-            },
-          });
-        }
+      if (result?.errors) {
+        console.error(`GraphQL errors for ${sportId}:`, result.errors);
+        break;
       }
+
+      const fixtures = result?.data?.sport?.fixtureList || [];
+      if (fixtures.length === 0) {
+        break; // No more fixtures
+      }
+
+      allFixtures.push(...fixtures);
+      offset += pageSize;
+
+      // Stop if we got less than a full page (no more data)
+      if (fixtures.length < pageSize) {
+        break;
+      }
+
+      // Small delay between pagination requests
+      await new Promise(r => setTimeout(r, 100));
     }
 
-    return fixtures;
+    return allFixtures.slice(0, maxFixtures);
   } catch (error) {
-    console.error(`Error fetching Stake live fixtures for ${sportId}:`, error);
-    return [];
+    console.error(`Error fetching Stake fixtures for ${sportId}:`, error);
+    return allFixtures; // Return what we have
   }
 }
 
-// Fetch fixtures for multiple sports at once
+// Fetch all fixtures from all sports
 export async function fetchAllStakeFixtures(
   type: 'upcoming' | 'live' | 'all' = 'all',
   sportSlugs?: string[]
 ): Promise<{ fixtures: StakeFixture[]; sports: StakeSport[] }> {
   try {
-    // First get list of available sports
-    const allSports = await fetchStakeSports();
+    // Use hardcoded list of all discovered sports (sportList API only returns 10)
+    const allSports = ALL_STAKE_SPORTS;
 
-    // Filter sports if specific ones are requested
+    console.log(`Using ${allSports.length} sports from Stake:`, allSports.map(s => s.slug).join(', '));
+
+    // Use specified sports or ALL available sports (no filtering)
     const sportsToFetch = sportSlugs
       ? allSports.filter(s => sportSlugs.includes(s.slug))
-      : allSports.filter(s => s.fixtureCount > 0 || s.liveFixtureCount > 0);
+      : allSports;
 
     const allFixtures: StakeFixture[] = [];
 
-    // Fetch fixtures for each sport in parallel
-    const fetchPromises: Promise<StakeFixture[]>[] = [];
+    // Fetch fixtures sequentially to avoid rate limiting
+    for (const sport of sportsToFetch) {
+      console.log(`Fetching ${sport.name} fixtures...`);
 
-    for (const sport of sportsToFetch.slice(0, 10)) { // Limit to top 10 sports
-      if (type === 'upcoming' || type === 'all') {
-        if (sport.fixtureCount > 0) {
-          fetchPromises.push(fetchStakeUpcomingFixtures(sport.slug, 30));
-        }
+      try {
+        // Fetch up to 300 fixtures per sport with pagination
+        const fixtures = await fetchStakeFixtures(sport.id, 300);
+        console.log(`  Got ${fixtures.length} fixtures for ${sport.name}`);
+        allFixtures.push(...fixtures);
+      } catch (err) {
+        console.error(`Failed to fetch ${sport.name}:`, err);
       }
-      if (type === 'live' || type === 'all') {
-        if (sport.liveFixtureCount > 0) {
-          fetchPromises.push(fetchStakeLiveFixtures(sport.slug));
-        }
-      }
+
+      // Small delay between sports
+      await new Promise(r => setTimeout(r, 150));
     }
 
-    const results = await Promise.all(fetchPromises);
-
-    for (const fixtures of results) {
-      allFixtures.push(...fixtures);
-    }
-
+    console.log(`Total fixtures fetched: ${allFixtures.length}`);
     return { fixtures: allFixtures, sports: allSports };
   } catch (error) {
     console.error('Error fetching all Stake fixtures:', error);
     return { fixtures: [], sports: [] };
   }
+}
+
+// Get data info (for API response)
+export function getStakeDataInfo(): { lastUpdated: string; fixturesCount: number; ageMinutes: number } | null {
+  return {
+    lastUpdated: new Date().toISOString(),
+    fixturesCount: 0,
+    ageMinutes: 0,
+  };
 }

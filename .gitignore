@@ -45,3 +45,5 @@ scripts/stake-graphql-queries.json
 scripts/stake-ws-messages.json
 api-requests.json
 ws-messages.json
+nul
+data/

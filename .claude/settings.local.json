@@ -18,7 +18,16 @@
       "Bash(findstr:*)",
       "Bash(npx playwright install:*)",
       "Bash(git init:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git remote add:*)",
+      "Bash(git branch:*)",
+      "Bash(git push:*)",
+      "Bash(git pull:*)",
+      "Bash(git fetch:*)",
+      "Bash(python3:*)",
+      "Bash(Remove-Item -Recurse -Force \"c:\\\\Users\\\\Администратор\\\\Documents\\\\StakeJetTon\\\\.next\" -ErrorAction SilentlyContinue)",
+      "Bash(Write-Host \"Cache cleared\")"
     ]
   }
 }

@@ -1,21 +1,24 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
 import {
   findMatchingEvents,
   findArbitrageOpportunities,
   EventData,
-  ArbitrageOpportunity,
-  MatchedEvent,
 } from '@/lib/matching';
+import { fetchAllStakeFixtures, StakeFixture } from '@/lib/stake-api';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+// Cache for data
+let stakeCache: { data: EventData[]; timestamp: number } | null = null;
+const CACHE_TTL = 300000; // 5 minutes
+
 // Fetch JetTon events from internal API
-async function fetchJettonEvents(): Promise<EventData[]> {
+async function fetchJettonEvents(requestUrl: string): Promise<EventData[]> {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    // Get base URL from the incoming request to handle dynamic ports
+    const url = new URL(requestUrl);
+    const baseUrl = `${url.protocol}//${url.host}`;
     const response = await fetch(`${baseUrl}/api/events?type=prematch`, {
       cache: 'no-store',
     });
@@ -49,42 +52,98 @@ async function fetchJettonEvents(): Promise<EventData[]> {
   }
 }
 
-// Fetch Stake events from cached data
-function fetchStakeEvents(): EventData[] {
+// Convert Stake fixture to EventData format
+function convertStakeFixture(fixture: StakeFixture): EventData | null {
   try {
-    const dataPath = path.join(process.cwd(), 'data', 'stake-data.json');
-
-    if (!fs.existsSync(dataPath)) {
-      console.error('Stake data file not found');
-      return [];
+    if (!fixture.data?.competitors || fixture.data.competitors.length < 2) {
+      return null;
     }
 
-    const rawData = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
+    const homeTeam = fixture.data.competitors[0]?.name || 'Unknown';
+    const awayTeam = fixture.data.competitors[1]?.name || 'Unknown';
+    const startTime = fixture.data.startTime
+      ? new Date(fixture.data.startTime).getTime() / 1000
+      : 0;
 
-    return rawData.fixtures.map((f: any) => ({
-      id: f.id,
-      homeTeam: f.homeTeam,
-      awayTeam: f.awayTeam,
-      sport: f.sport,
-      sportSlug: f.sportSlug,
-      tournament: f.tournament,
-      scheduled: f.startTimestamp,
-      markets: f.odds
-        ? [
-            {
-              name: f.odds.marketName,
-              outcomes: f.odds.outcomes.map((o: any) => ({
-                name: o.name,
-                odds: o.odds,
-              })),
-            },
-          ]
-        : [],
-      link: f.link || `https://stake.ac/sports/${f.sportSlug}/${f.slug}`,
+    // Extract markets from groups
+    const markets: { name: string; outcomes: { name: string; odds: string | number }[] }[] = [];
+
+    if (fixture.groups) {
+      for (const group of fixture.groups) {
+        if (group.templates) {
+          for (const template of group.templates) {
+            if (template.markets) {
+              for (const market of template.markets) {
+                if (market.status === 'active' && market.outcomes?.length > 0) {
+                  markets.push({
+                    name: market.name || 'Winner',
+                    outcomes: market.outcomes
+                      .filter(o => o.active)
+                      .map(o => ({
+                        name: o.name,
+                        odds: parseFloat(o.odds) || 0,
+                      })),
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const sportSlug = fixture.tournament?.category?.sport?.slug || 'unknown';
+    const sportName = fixture.tournament?.category?.sport?.name || 'Unknown';
+
+    return {
+      id: fixture.id,
+      homeTeam,
+      awayTeam,
+      sport: sportName,
+      sportSlug,
+      tournament: fixture.tournament?.name || 'Unknown',
+      scheduled: startTime,
+      markets,
+      link: `https://stake.ac/sports/${sportSlug}/${fixture.tournament?.category?.slug || 'unknown'}/${fixture.tournament?.slug || 'unknown'}/${fixture.slug}`,
       source: 'stake' as const,
-    }));
+    };
   } catch (error) {
-    console.error('Error reading Stake data:', error);
+    console.error('Error converting Stake fixture:', error);
+    return null;
+  }
+}
+
+// Fetch Stake events
+async function fetchStakeEvents(): Promise<EventData[]> {
+  try {
+    // Check cache
+    if (stakeCache && Date.now() - stakeCache.timestamp < CACHE_TTL) {
+      console.log('Using cached Stake data');
+      return stakeCache.data;
+    }
+
+    console.log('Fetching fresh Stake data...');
+    const { fixtures } = await fetchAllStakeFixtures('all');
+
+    const events: EventData[] = [];
+    for (const fixture of fixtures) {
+      const event = convertStakeFixture(fixture);
+      if (event && event.markets.length > 0) {
+        events.push(event);
+      }
+    }
+
+    // Update cache
+    stakeCache = { data: events, timestamp: Date.now() };
+
+    console.log(`Fetched ${events.length} Stake events with markets`);
+    return events;
+  } catch (error) {
+    console.error('Error fetching Stake events:', error);
+    if (stakeCache) {
+      console.log('Returning stale cache due to error');
+      return stakeCache.data;
+    }
     return [];
   }
 }
@@ -95,10 +154,10 @@ export async function GET(request: Request) {
     const sportFilter = searchParams.get('sport');
     const maxSpread = parseFloat(searchParams.get('maxSpread') || '5');
 
-    // Fetch events from both bookmakers
+    // Fetch events from both bookmakers in parallel
     const [jettonEvents, stakeEvents] = await Promise.all([
-      fetchJettonEvents(),
-      Promise.resolve(fetchStakeEvents()),
+      fetchJettonEvents(request.url),
+      fetchStakeEvents(),
     ]);
 
     // Apply sport filter if specified
@@ -137,19 +196,11 @@ export async function GET(request: Request) {
 
     const sports = Array.from(sportsSet.values()).sort((a, b) => b.count - a.count);
 
-    // Get Stake data metadata
-    let stakeDataMeta = { lastUpdated: '', dataAgeMinutes: 0 };
-    try {
-      const dataPath = path.join(process.cwd(), 'data', 'stake-data.json');
-      if (fs.existsSync(dataPath)) {
-        const rawData = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
-        const dataAge = Date.now() - rawData.timestamp;
-        stakeDataMeta = {
-          lastUpdated: rawData.lastUpdated,
-          dataAgeMinutes: Math.round(dataAge / 60000),
-        };
-      }
-    } catch {}
+    // Data metadata
+    const stakeDataMeta = {
+      lastUpdated: stakeCache ? new Date(stakeCache.timestamp).toISOString() : new Date().toISOString(),
+      dataAgeMinutes: stakeCache ? Math.round((Date.now() - stakeCache.timestamp) / 60000) : 0,
+    };
 
     return NextResponse.json({
       success: true,
