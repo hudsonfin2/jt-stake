@@ -1,0 +1,190 @@
+{
+  "odds_format": "DECIMAL",
+  "currency": "USD",
+  "currency_detail": {
+    "id": "USD",
+    "min_bet": "2",
+    "bet_step": "10",
+    "bet_choices": [
+      "20",
+      "50",
+      "100",
+      "300"
+    ],
+    "quant": "100",
+    "cents": 2,
+    "sign": "$",
+    "sign_before_value": false
+  },
+  "sportsbook_config": {
+    "sports": [
+      {
+        "id": "55",
+        "name": "Horse Racing",
+        "slug": "horse-racing",
+        "priority": 0,
+        "offered": false
+      },
+      {
+        "id": "58",
+        "name": "Greyhound",
+        "slug": "greyhound",
+        "priority": 0,
+        "offered": false
+      },
+      {
+        "id": "202",
+        "name": "Harness",
+        "slug": "harness",
+        "priority": 0,
+        "offered": false
+      }
+    ],
+    "early_payout": [
+      "2470546796305330203",
+      "1669819042829045760",
+      "2480852763123261476",
+      "1669819032615915520",
+      "1669818860469096448",
+      "1669818934959935488",
+      "2476910195775778856",
+      "1669818844560101376"
+    ]
+  },
+  "top_region_id": "0",
+  "feature_flags": {
+    "is_cashout_available": true,
+    "is_rindles_available": true,
+    "print_betslip": false,
+    "reuse_selections": true,
+    "hide_empty_betslip": false,
+    "cashout_popup": false,
+    "share_betslip": false,
+    "rindles_url": null,
+    "competitor_images_url": "https://d1bvoel1nv172p.cloudfront.net/competitors/images/normal",
+    "additional_competitor_images_url": "https://d1bvoel1nv172p.cloudfront.net/additional_images",
+    "max_selections": 25,
+    "show_booking_code": false,
+    "hide_betby_stream": false,
+    "popular_now": false,
+    "alt_european_odds": true,
+    "betting_tips": true,
+    "promo_page": false,
+    "expand_tracker_mob": true,
+    "euro_cup": false,
+    "copa_america": false,
+    "maxbet_button": true,
+    "statistics_providers": [
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "live_match_tracker_providers": [
+      {
+        "id": 3,
+        "name": "Betgenius",
+        "enabled": true
+      },
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "prematch_match_tracker_providers": [
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "olympic_games": false,
+    "premier_league": false,
+    "nfl": false,
+    "quick_bet": true,
+    "min_k": 1.001,
+    "max_k": 10000,
+    "early_payout": true,
+    "ai_priorities": false,
+    "odds_settings_config": {
+      "active": "any",
+      "proposed": null
+    }
+  },
+  "configs": {
+    "is_cashout_available": true,
+    "is_rindles_available": true,
+    "print_betslip": false,
+    "reuse_selections": true,
+    "hide_empty_betslip": false,
+    "cashout_popup": false,
+    "share_betslip": false,
+    "rindles_url": null,
+    "competitor_images_url": "https://d1bvoel1nv172p.cloudfront.net/competitors/images/normal",
+    "additional_competitor_images_url": "https://d1bvoel1nv172p.cloudfront.net/additional_images",
+    "max_selections": 25,
+    "show_booking_code": false,
+    "hide_betby_stream": false,
+    "popular_now": false,
+    "alt_european_odds": true,
+    "betting_tips": true,
+    "promo_page": false,
+    "expand_tracker_mob": true,
+    "euro_cup": false,
+    "copa_america": false,
+    "maxbet_button": true,
+    "statistics_providers": [
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "live_match_tracker_providers": [
+      {
+        "id": 3,
+        "name": "Betgenius",
+        "enabled": true
+      },
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "prematch_match_tracker_providers": [
+      {
+        "id": 2,
+        "name": "Statscore",
+        "enabled": true
+      }
+    ],
+    "olympic_games": false,
+    "premier_league": false,
+    "nfl": false,
+    "quick_bet": true,
+    "min_k": 1.001,
+    "max_k": 10000,
+    "early_payout": true,
+    "ai_priorities": false,
+    "odds_settings_config": {
+      "active": "any",
+      "proposed": null
+    }
+  },
+  "design_feature_flags": {
+    "collapse_empty_betslip": false,
+    "navbar_tabs": true,
+    "mexican_tax": false,
+    "kenya_tax": false,
+    "odds_settings": true
+  },
+  "geo": {
+    "country": "SE",
+    "blocked": false
+  },
+  "has_bets_feed": true,
+  "sentry_url": null
+}
