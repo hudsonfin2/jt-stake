@@ -97,34 +97,82 @@ export const OUTCOME_NAMES: { [key: string]: string } = {
   '1715': 'Away',
 };
 
-export async function fetchPrematchData(): Promise<PrematchData> {
+export async function fetchPrematchData(includeAllEvents = true): Promise<PrematchData> {
   // First get the version info
-  const versionResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/0`);
-  const versions = versionResp.data.top_events_versions || [];
+  const versionResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/0`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate' },
+    decompress: true,
+  });
+  const topVersions = versionResp.data.top_events_versions || [];
+  const restVersions = versionResp.data.rest_events_versions || [];
 
-  if (versions.length === 0) {
+  if (topVersions.length === 0) {
     throw new Error('No prematch versions available');
   }
 
-  // Then get detailed data
-  const dataResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/${versions[0]}`);
-  return dataResp.data;
+  // Get top events first
+  const dataResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/${topVersions[0]}`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate' },
+    decompress: true,
+  });
+  const result: PrematchData = dataResp.data;
+
+  // Also fetch rest events if requested
+  if (includeAllEvents && restVersions.length > 0) {
+    const restPromises = restVersions.map((version: number) =>
+      axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/${version}`, {
+        headers: { 'Accept-Encoding': 'gzip, deflate' },
+        decompress: true,
+      }).catch(() => null) // Ignore errors for individual chunks
+    );
+
+    const restResponses = await Promise.all(restPromises);
+
+    for (const resp of restResponses) {
+      if (resp?.data) {
+        // Merge events, sports, categories, tournaments
+        if (resp.data.events) {
+          result.events = { ...result.events, ...resp.data.events };
+        }
+        if (resp.data.sports) {
+          result.sports = { ...result.sports, ...resp.data.sports };
+        }
+        if (resp.data.categories) {
+          result.categories = { ...result.categories, ...resp.data.categories };
+        }
+        if (resp.data.tournaments) {
+          result.tournaments = { ...result.tournaments, ...resp.data.tournaments };
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function fetchLiveData(): Promise<PrematchData> {
-  const versionResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/0`);
+  const versionResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/0`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate' },
+    decompress: true,
+  });
   const versions = versionResp.data.top_events_versions || [];
 
   if (versions.length === 0) {
     throw new Error('No live versions available');
   }
 
-  const dataResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/${versions[0]}`);
+  const dataResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/${versions[0]}`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate' },
+    decompress: true,
+  });
   return dataResp.data;
 }
 
 export async function fetchMarkets(): Promise<MarketsData> {
-  const resp = await axios.get(`${BASE_URL}/api/v3/descriptions/brand/${BRAND_ID}/markets/en`);
+  const resp = await axios.get(`${BASE_URL}/api/v3/descriptions/brand/${BRAND_ID}/markets/en`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate' },
+    decompress: true,
+  });
   return resp.data;
 }
 

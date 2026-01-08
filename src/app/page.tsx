@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 
 interface Outcome {
   name: string;
@@ -26,6 +27,8 @@ interface Event {
   category: string;
   isLive: boolean;
   markets: Market[];
+  source?: 'jetton' | 'stake';
+  link?: string;
 }
 
 interface Sport {
@@ -40,7 +43,16 @@ interface ApiResponse {
   count: number;
   sports: Sport[];
   events: Event[];
+  error?: string;
+  meta?: {
+    source: string;
+    lastUpdated?: string;
+    isStale?: boolean;
+    dataAgeMinutes?: number;
+  };
 }
+
+type DataSource = 'jetton' | 'stake';
 
 const SPORT_ICONS: { [key: string]: string } = {
   soccer: '\u26BD',
@@ -144,14 +156,23 @@ function EventRow({ event }: { event: Event }) {
         </div>
       </td>
       <td className="py-3 px-4">
-        <a
-          href={`https://jt-rocket.life/en/sportsbook/event/${event.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-400 hover:text-blue-300 text-sm"
-        >
-          View &rarr;
-        </a>
+        <div className="flex items-center gap-2">
+          <a
+            href={event.link || `https://jt-rocket.life/en/sportsbook/event/${event.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-400 hover:text-blue-300 text-sm"
+          >
+            View &rarr;
+          </a>
+          {event.source && (
+            <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+              event.source === 'stake' ? 'bg-purple-900/50 text-purple-300' : 'bg-blue-900/50 text-blue-300'
+            }`}>
+              {event.source === 'stake' ? 'S' : 'JT'}
+            </span>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -165,6 +186,8 @@ export default function Home() {
   const [selectedSport, setSelectedSport] = useState<string | null>(null);
   const [eventType, setEventType] = useState<'all' | 'prematch' | 'live'>('all');
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [dataSource, setDataSource] = useState<DataSource>('jetton');
+  const [meta, setMeta] = useState<ApiResponse['meta']>();
 
   const fetchEvents = useCallback(async () => {
     try {
@@ -173,16 +196,18 @@ export default function Home() {
       if (selectedSport) params.set('sport', selectedSport);
       params.set('type', eventType);
 
-      const response = await fetch(`/api/events?${params}`);
+      const endpoint = dataSource === 'stake' ? '/api/stake' : '/api/events';
+      const response = await fetch(`${endpoint}?${params}`);
       const data: ApiResponse = await response.json();
 
       if (data.success) {
         setEvents(data.events);
         setSports(data.sports);
+        setMeta(data.meta);
         setError(null);
         setLastUpdate(new Date());
       } else {
-        setError('Failed to fetch events');
+        setError(data.error || 'Failed to fetch events');
       }
     } catch (err) {
       setError('Connection error');
@@ -190,7 +215,7 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
-  }, [selectedSport, eventType]);
+  }, [selectedSport, eventType, dataSource]);
 
   useEffect(() => {
     fetchEvents();
@@ -210,11 +235,42 @@ export default function Home() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <h1 className="text-xl font-bold text-white">
-                <span className="text-blue-400">JetTon</span> Sports Screener
+                Sports Screener
               </h1>
-              <span className="text-sm text-gray-500">
-                Source: jt-rocket.life
-              </span>
+              <Link
+                href="/arbitrage"
+                className="px-3 py-1 bg-green-600 hover:bg-green-500 text-white text-sm font-medium rounded transition-colors"
+              >
+                Arbitrage Scanner
+              </Link>
+              {/* Data Source Selector */}
+              <div className="flex rounded-lg overflow-hidden border border-gray-700">
+                <button
+                  onClick={() => setDataSource('jetton')}
+                  className={`px-3 py-1 text-sm font-medium transition-colors ${
+                    dataSource === 'jetton'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                  }`}
+                >
+                  JetTon
+                </button>
+                <button
+                  onClick={() => setDataSource('stake')}
+                  className={`px-3 py-1 text-sm font-medium transition-colors ${
+                    dataSource === 'stake'
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                  }`}
+                >
+                  Stake
+                </button>
+              </div>
+              {meta?.isStale && (
+                <span className="text-xs text-yellow-500 bg-yellow-900/30 px-2 py-0.5 rounded">
+                  Data is {meta.dataAgeMinutes}m old
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <div className="flex gap-2">

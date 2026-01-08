@@ -24,6 +24,8 @@ interface ProcessedEvent {
       specifier?: string;
     }[];
   }[];
+  link?: string;
+  source?: 'jetton' | 'stake';
 }
 
 function formatDate(timestamp: number): string {
@@ -47,6 +49,7 @@ function processEvents(
 
   for (const [eventId, event] of Object.entries(data.events) as [string, any][]) {
     if (!event.desc?.competitors?.length) continue;
+    if (!event.markets) continue;
 
     const sportId = event.desc.sport;
     const sport = data.sports?.[sportId];
@@ -242,6 +245,8 @@ function processEvents(
       category: category?.name || 'Unknown',
       isLive,
       markets: processedMarkets,
+      link: `https://jt-rocket.life/en/sportsbook/event/${eventId}`,
+      source: 'jetton' as const,
     });
   }
 
