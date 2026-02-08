@@ -4,10 +4,10 @@ import fs from 'fs';
 const TARGET_URL = 'https://stake.ac/sports/home';
 
 async function analyzeStakeAPI() {
-  console.log('🚀 Запускаем браузер для анализа Stake.ac...');
+  console.log('🚀 Launching browser to analyze Stake.ac...');
 
   const browser = await chromium.launch({
-    headless: false, // Показываем браузер для отладки
+    headless: false, // Show browser for debugging
   });
 
   const context = await browser.newContext({
@@ -16,18 +16,18 @@ async function analyzeStakeAPI() {
 
   const page = await context.newPage();
 
-  // Массивы для сбора данных
+  // Arrays for collecting data
   const apiRequests = [];
   const graphqlQueries = [];
   const wsMessages = [];
 
-  // Перехватываем все сетевые запросы
+  // Intercept all network requests
   page.on('request', request => {
     const url = request.url();
     const method = request.method();
     const postData = request.postData();
 
-    // Ищем GraphQL запросы
+    // Look for GraphQL requests
     if (url.includes('graphql') || url.includes('_api')) {
       const requestData = {
         url,
@@ -54,7 +54,7 @@ async function analyzeStakeAPI() {
         }
       }
     }
-    // Ищем API запросы связанные со спортом
+    // Look for sport-related API requests
     else if (url.includes('sport') ||
              url.includes('fixture') ||
              url.includes('event') ||
@@ -73,12 +73,12 @@ async function analyzeStakeAPI() {
     }
   });
 
-  // Перехватываем ответы
+  // Intercept responses
   page.on('response', async response => {
     const url = response.url();
     const status = response.status();
 
-    // Логируем GraphQL и API ответы
+    // Log GraphQL and API responses
     if (url.includes('graphql') || url.includes('_api')) {
       try {
         const contentType = response.headers()['content-type'] || '';
@@ -86,23 +86,23 @@ async function analyzeStakeAPI() {
           const json = await response.json();
           console.log(`\n✅ GRAPHQL RESPONSE ${status}: ${url}`);
 
-          // Сохраняем структуру данных
+          // Save data structure
           const dataKeys = json.data ? Object.keys(json.data) : [];
           console.log(`   Data keys: ${dataKeys.join(', ')}`);
           console.log(`   Sample: ${JSON.stringify(json).substring(0, 500)}...`);
 
-          // Сохраняем полный ответ для анализа
+          // Save full response for analysis
           const filename = `stake-response-${Date.now()}.json`;
           fs.writeFileSync(`scripts/${filename}`, JSON.stringify(json, null, 2));
           console.log(`   💾 Saved to ${filename}`);
         }
       } catch (e) {
-        // Игнорируем ошибки парсинга
+        // Ignore parsing errors
       }
     }
   });
 
-  // Слушаем WebSocket сообщения
+  // Listen for WebSocket messages
   page.on('websocket', ws => {
     console.log(`\n🔌 WS CREATED: ${ws.url()}`);
     wsMessages.push({ type: 'created', url: ws.url(), timestamp: Date.now() });
@@ -120,7 +120,7 @@ async function analyzeStakeAPI() {
     });
   });
 
-  console.log(`\n📌 Переходим на ${TARGET_URL}...`);
+  console.log(`\n📌 Navigating to ${TARGET_URL}...`);
 
   try {
     await page.goto(TARGET_URL, {
@@ -128,28 +128,28 @@ async function analyzeStakeAPI() {
       timeout: 60000
     });
 
-    console.log('\n✅ Страница загружена!');
+    console.log('\n✅ Page loaded!');
 
-    // Ждём доп. загрузки данных
-    console.log('\n⏳ Ждём загрузки данных (15 секунд)...');
+    // Wait for additional data loading
+    console.log('\n⏳ Waiting for data to load (15 seconds)...');
     await page.waitForTimeout(15000);
 
-    // Пробуем кликнуть на разные секции спорта
-    console.log('\n🔍 Ищем элементы спортбука...');
+    // Try clicking on different sport sections
+    console.log('\n🔍 Looking for sportsbook elements...');
 
-    // Ищем ссылки на разные виды спорта
+    // Look for links to different sports
     const sportLinks = await page.evaluate(() => {
       const links = [];
-      // Ищем ссылки с /sports/ в пути
+      // Look for links with /sports/ in the path
       document.querySelectorAll('a[href*="/sports/"]').forEach(a => {
         links.push({ href: a.href, text: a.innerText.trim() });
       });
       return links.slice(0, 20);
     });
 
-    console.log('\n📋 Найденные спортивные ссылки:', sportLinks);
+    console.log('\n📋 Found sport links:', sportLinks);
 
-    // Пробуем кликнуть на футбол, если найден
+    // Try clicking on football if found
     const footballLink = sportLinks.find(l =>
       l.text.toLowerCase().includes('football') ||
       l.text.toLowerCase().includes('soccer') ||
@@ -158,56 +158,56 @@ async function analyzeStakeAPI() {
     );
 
     if (footballLink) {
-      console.log(`\n🔍 Переходим на футбол: ${footballLink.href}`);
+      console.log(`\n🔍 Navigating to football: ${footballLink.href}`);
       await page.goto(footballLink.href, { waitUntil: 'networkidle', timeout: 30000 });
       await page.waitForTimeout(10000);
     }
 
-    // Пробуем кликнуть на Live
+    // Try clicking on Live
     const liveLink = sportLinks.find(l =>
       l.text.toLowerCase().includes('live') ||
       l.href.includes('live')
     );
 
     if (liveLink) {
-      console.log(`\n🔍 Переходим на Live: ${liveLink.href}`);
+      console.log(`\n🔍 Navigating to Live: ${liveLink.href}`);
       await page.goto(liveLink.href, { waitUntil: 'networkidle', timeout: 30000 });
       await page.waitForTimeout(10000);
     }
 
   } catch (error) {
-    console.error('❌ Ошибка:', error.message);
+    console.error('❌ Error:', error.message);
   }
 
   console.log('\n\n' + '='.repeat(60));
-  console.log('📊 ИТОГО СОБРАНО:');
-  console.log(`   API запросов: ${apiRequests.length}`);
-  console.log(`   GraphQL запросов: ${graphqlQueries.length}`);
-  console.log(`   WS сообщений: ${wsMessages.length}`);
+  console.log('📊 TOTAL COLLECTED:');
+  console.log(`   API requests: ${apiRequests.length}`);
+  console.log(`   GraphQL queries: ${graphqlQueries.length}`);
+  console.log(`   WS messages: ${wsMessages.length}`);
   console.log('='.repeat(60));
 
-  // Сохраняем результаты
+  // Save results
   fs.writeFileSync('scripts/stake-api-requests.json', JSON.stringify(apiRequests, null, 2));
   fs.writeFileSync('scripts/stake-graphql-queries.json', JSON.stringify(graphqlQueries, null, 2));
   fs.writeFileSync('scripts/stake-ws-messages.json', JSON.stringify(wsMessages, null, 2));
 
-  console.log('\n💾 Результаты сохранены:');
+  console.log('\n💾 Results saved:');
   console.log('   - scripts/stake-api-requests.json');
   console.log('   - scripts/stake-graphql-queries.json');
   console.log('   - scripts/stake-ws-messages.json');
 
-  // Выводим найденные GraphQL операции
+  // Display found GraphQL operations
   if (graphqlQueries.length > 0) {
-    console.log('\n📋 Найденные GraphQL операции:');
+    console.log('\n📋 Found GraphQL operations:');
     const operations = [...new Set(graphqlQueries.map(q => q.operationName))];
     operations.forEach(op => console.log(`   - ${op}`));
   }
 
-  console.log('\n⏳ Браузер остается открытым для ручного исследования.');
-  console.log('   Вы можете покликать по сайту, чтобы собрать больше запросов.');
-  console.log('   Нажмите Ctrl+C для выхода.');
+  console.log('\n⏳ Browser remains open for manual exploration.');
+  console.log('   You can click around the site to collect more requests.');
+  console.log('   Press Ctrl+C to exit.');
 
-  // Держим скрипт активным
+  // Keep script active
   await new Promise(() => {});
 }
 

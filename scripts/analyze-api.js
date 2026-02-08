@@ -3,20 +3,20 @@ import puppeteer from 'puppeteer';
 const TARGET_URL = 'https://jt-rocket.life/en/sportsbook';
 
 async function analyzeAPI() {
-  console.log('🚀 Запускаем браузер...');
+  console.log('🚀 Launching browser...');
 
   const browser = await puppeteer.launch({
-    headless: false, // Показываем браузер для отладки
+    headless: false, // Show browser for debugging
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
 
   const page = await browser.newPage();
 
-  // Массив для сбора API запросов
+  // Array for collecting API requests
   const apiRequests = [];
   const wsMessages = [];
 
-  // Перехватываем все сетевые запросы
+  // Intercept all network requests
   await page.setRequestInterception(true);
 
   page.on('request', request => {
@@ -25,7 +25,7 @@ async function analyzeAPI() {
     const headers = request.headers();
     const postData = request.postData();
 
-    // Фильтруем только API запросы (не статика)
+    // Filter only API requests (not static assets)
     if (!url.includes('.js') &&
         !url.includes('.css') &&
         !url.includes('.png') &&
@@ -52,12 +52,12 @@ async function analyzeAPI() {
     request.continue();
   });
 
-  // Перехватываем ответы
+  // Intercept responses
   page.on('response', async response => {
     const url = response.url();
     const status = response.status();
 
-    // Логируем API ответы
+    // Log API responses
     if (url.includes('api') ||
         url.includes('feed') ||
         url.includes('sport') ||
@@ -75,12 +75,12 @@ async function analyzeAPI() {
           console.log(`   Data: ${JSON.stringify(json).substring(0, 500)}...`);
         }
       } catch (e) {
-        // Игнорируем ошибки парсинга
+        // Ignore parsing errors
       }
     }
   });
 
-  // Слушаем WebSocket сообщения
+  // Listen for WebSocket messages
   const cdp = await page.target().createCDPSession();
   await cdp.send('Network.enable');
 
@@ -98,7 +98,7 @@ async function analyzeAPI() {
     console.log(`\n🔌 WS CREATED: ${url}`);
   });
 
-  console.log(`\n📌 Переходим на ${TARGET_URL}...`);
+  console.log(`\n📌 Navigating to ${TARGET_URL}...`);
 
   try {
     await page.goto(TARGET_URL, {
@@ -106,18 +106,18 @@ async function analyzeAPI() {
       timeout: 60000
     });
 
-    console.log('\n✅ Страница загружена!');
+    console.log('\n✅ Page loaded!');
 
-    // Ждём доп. загрузки данных
+    // Wait for additional data loading
     await new Promise(resolve => setTimeout(resolve, 10000));
 
-    // Пробуем кликнуть на разные секции
-    console.log('\n🔍 Ищем элементы спортбука...');
+    // Try clicking on different sections
+    console.log('\n🔍 Looking for sportsbook elements...');
 
-    // Получаем HTML страницы для анализа
+    // Get page HTML for analysis
     const html = await page.content();
 
-    // Ищем ссылки на спортивные секции
+    // Look for links to sport sections
     const links = await page.evaluate(() => {
       const allLinks = Array.from(document.querySelectorAll('a'));
       return allLinks
@@ -125,33 +125,33 @@ async function analyzeAPI() {
         .map(a => ({ href: a.href, text: a.innerText }));
     });
 
-    console.log('\n📋 Найденные ссылки:', links);
+    console.log('\n📋 Found links:', links);
 
-    // Пробуем найти iframe
+    // Try to find iframes
     const iframes = await page.evaluate(() => {
       return Array.from(document.querySelectorAll('iframe')).map(f => f.src);
     });
 
-    console.log('\n📋 Найденные iframe:', iframes);
+    console.log('\n📋 Found iframes:', iframes);
 
   } catch (error) {
-    console.error('❌ Ошибка:', error.message);
+    console.error('❌ Error:', error.message);
   }
 
-  console.log('\n\n📊 ИТОГО СОБРАНО ЗАПРОСОВ:', apiRequests.length);
-  console.log('\n📊 ИТОГО WS СООБЩЕНИЙ:', wsMessages.length);
+  console.log('\n\n📊 TOTAL REQUESTS COLLECTED:', apiRequests.length);
+  console.log('\n📊 TOTAL WS MESSAGES:', wsMessages.length);
 
-  // Сохраняем результаты
+  // Save results
   const fs = await import('fs');
   fs.writeFileSync('api-requests.json', JSON.stringify(apiRequests, null, 2));
   fs.writeFileSync('ws-messages.json', JSON.stringify(wsMessages, null, 2));
 
-  console.log('\n💾 Результаты сохранены в api-requests.json и ws-messages.json');
+  console.log('\n💾 Results saved to api-requests.json and ws-messages.json');
 
-  // Оставляем браузер открытым для ручного исследования
-  console.log('\n⏳ Браузер остается открытым. Нажмите Ctrl+C для выхода.');
+  // Keep browser open for manual exploration
+  console.log('\n⏳ Browser remains open. Press Ctrl+C to exit.');
 
-  // Держим скрипт активным
+  // Keep script active
   await new Promise(() => {});
 }
 

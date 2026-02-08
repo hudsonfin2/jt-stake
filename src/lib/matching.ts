@@ -440,24 +440,24 @@ export function calculateSpread(odds1: number, odds2: number): {
 }
 
 /**
- * Найти вилки (арбитраж) между БК
- * Ищем ПРОТИВОПОЛОЖНЫЕ исходы: П1 в одной БК vs П2 в другой БК
- * Только 2-way рынки (без ничьей): Winner, Total Over/Under, Handicap
+ * Find forks (arbitrage) between bookmakers
+ * Looking for OPPOSITE outcomes: P1 at one bookmaker vs P2 at another
+ * Only 2-way markets (no draw): Winner, Total Over/Under, Handicap
  *
- * Формула: impliedProb = (1/odds1 + 1/odds2) * 100
- * Если < 100% - гарантированный профит
- * Если > 100% - убыток (но показываем если небольшой)
+ * Formula: impliedProb = (1/odds1 + 1/odds2) * 100
+ * If < 100% - guaranteed profit
+ * If > 100% - loss (but shown if small)
  */
 export function findArbitrageOpportunities(
   matchedEvents: MatchedEvent[],
-  maxLoss = 5 // Показывать вилки с убытком до 5%
+  maxLoss = 5 // Show forks with loss up to 5%
 ): ArbitrageOpportunity[] {
   const opportunities: ArbitrageOpportunity[] = [];
 
   for (const match of matchedEvents) {
     if (!match.jetton || !match.stake) continue;
 
-    // === 1. Winner market (только 2-way - теннис, баскетбол, киберспорт) ===
+    // === 1. Winner market (2-way only - tennis, basketball, esports) ===
     const jettonWinner = match.jetton.markets.find(m =>
       ['winner', 'moneyline'].includes(m.name.toLowerCase())
     );
@@ -466,7 +466,7 @@ export function findArbitrageOpportunities(
     );
 
     if (jettonWinner && stakeWinner) {
-      // Проверяем что это 2-way market (только 2 исхода, без ничьей)
+      // Verify this is a 2-way market (only 2 outcomes, no draw)
       const jHas2Outcomes = jettonWinner.outcomes.length === 2;
       const sHas2Outcomes = stakeWinner.outcomes.length === 2;
 
@@ -500,7 +500,7 @@ export function findArbitrageOpportunities(
           }
         }
 
-        // Вилка 1: JetTon П1 vs Stake П2
+        // Fork 1: JetTon P1 vs Stake P2
         if (jOutcomes.home && sOutcomes.away) {
           const arb = calculateArbitrage(jOutcomes.home, sOutcomes.away);
           if (arb.loss <= maxLoss) {
@@ -508,13 +508,13 @@ export function findArbitrageOpportunities(
               match,
               marketType: 'Winner',
               outcome1: {
-                name: `П1 (${match.homeTeam})`,
+                name: `P1 (${match.homeTeam})`,
                 odds: jOutcomes.home,
                 source: 'jetton',
                 link: match.jetton?.link,
               },
               outcome2: {
-                name: `П2 (${match.awayTeam})`,
+                name: `P2 (${match.awayTeam})`,
                 odds: sOutcomes.away,
                 source: 'stake',
                 link: match.stake?.link,
@@ -527,7 +527,7 @@ export function findArbitrageOpportunities(
           }
         }
 
-        // Вилка 2: JetTon П2 vs Stake П1
+        // Fork 2: JetTon P2 vs Stake P1
         if (jOutcomes.away && sOutcomes.home) {
           const arb = calculateArbitrage(jOutcomes.away, sOutcomes.home);
           if (arb.loss <= maxLoss) {
@@ -535,13 +535,13 @@ export function findArbitrageOpportunities(
               match,
               marketType: 'Winner',
               outcome1: {
-                name: `П2 (${match.awayTeam})`,
+                name: `P2 (${match.awayTeam})`,
                 odds: jOutcomes.away,
                 source: 'jetton',
                 link: match.jetton?.link,
               },
               outcome2: {
-                name: `П1 (${match.homeTeam})`,
+                name: `P1 (${match.homeTeam})`,
                 odds: sOutcomes.home,
                 source: 'stake',
                 link: match.stake?.link,
@@ -565,7 +565,7 @@ export function findArbitrageOpportunities(
     );
 
     if (jettonTotal && stakeTotal) {
-      // Группируем по линии
+      // Group by line
       const jByLine: Map<string, { over?: number; under?: number }> = new Map();
       const sByLine: Map<string, { over?: number; under?: number }> = new Map();
 
@@ -593,26 +593,26 @@ export function findArbitrageOpportunities(
         }
       }
 
-      // Ищем вилки на тоталах с одинаковой линией
+      // Find forks on totals with the same line
       for (const [line, jTotals] of Array.from(jByLine.entries())) {
         const sTotals = sByLine.get(line);
         if (!sTotals) continue;
 
-        // Вилка: JetTon Over vs Stake Under
+        // Fork: JetTon Over vs Stake Under
         if (jTotals.over && sTotals.under) {
           const arb = calculateArbitrage(jTotals.over, sTotals.under);
           if (arb.loss <= maxLoss) {
             opportunities.push({
               match,
-              marketType: `Тотал ${line}`,
+              marketType: `Total ${line}`,
               outcome1: {
-                name: `Больше ${line}`,
+                name: `Over ${line}`,
                 odds: jTotals.over,
                 source: 'jetton',
                 link: match.jetton?.link,
               },
               outcome2: {
-                name: `Меньше ${line}`,
+                name: `Under ${line}`,
                 odds: sTotals.under,
                 source: 'stake',
                 link: match.stake?.link,
@@ -625,21 +625,21 @@ export function findArbitrageOpportunities(
           }
         }
 
-        // Вилка: JetTon Under vs Stake Over
+        // Fork: JetTon Under vs Stake Over
         if (jTotals.under && sTotals.over) {
           const arb = calculateArbitrage(jTotals.under, sTotals.over);
           if (arb.loss <= maxLoss) {
             opportunities.push({
               match,
-              marketType: `Тотал ${line}`,
+              marketType: `Total ${line}`,
               outcome1: {
-                name: `Меньше ${line}`,
+                name: `Under ${line}`,
                 odds: jTotals.under,
                 source: 'jetton',
                 link: match.jetton?.link,
               },
               outcome2: {
-                name: `Больше ${line}`,
+                name: `Over ${line}`,
                 odds: sTotals.over,
                 source: 'stake',
                 link: match.stake?.link,
@@ -655,12 +655,12 @@ export function findArbitrageOpportunities(
     }
   }
 
-  // Сортировка: сначала профитные вилки (profit > 0), потом по убыванию профита
+  // Sort: profitable forks first (profit > 0), then by descending profit
   opportunities.sort((a, b) => {
-    // Арбитраж всегда выше
+    // Arbitrage always on top
     if (a.isArbitrage && !b.isArbitrage) return -1;
     if (!a.isArbitrage && b.isArbitrage) return 1;
-    // Потом по профиту (или минимальному убытку)
+    // Then by profit (or minimum loss)
     return b.profit - a.profit;
   });
 
@@ -668,7 +668,7 @@ export function findArbitrageOpportunities(
 }
 
 /**
- * Рассчитать арбитраж между двумя противоположными исходами
+ * Calculate arbitrage between two opposite outcomes
  */
 function calculateArbitrage(odds1: number, odds2: number): {
   impliedProb: number;
@@ -683,7 +683,7 @@ function calculateArbitrage(odds1: number, odds2: number): {
   const margin = impliedProb - 100;
   const isArbitrage = impliedProb < 100;
 
-  // Профит если арбитраж, иначе отрицательный (убыток)
+  // Profit if arbitrage, otherwise negative (loss)
   const profit = isArbitrage ? (100 / impliedProb - 1) * 100 : -margin;
   const loss = isArbitrage ? 0 : margin;
 
