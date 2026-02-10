@@ -1,7 +1,14 @@
-import axios from 'axios';
+/**
+ * Bookmaker API client - placeholder
+ *
+ * This file previously contained the JetTon (BTS Cloud) API integration.
+ * It has been stripped to serve as a template for plugging in a different
+ * bookmaker. Implement the three fetch functions below to connect a new
+ * data source; the events route and arbitrage pipeline will pick it up
+ * automatically.
+ */
 
-const BRAND_ID = '2467728453932290048';
-const BASE_URL = 'https://sp.btspcloud.xyz';
+// -- Types (generic, reuse for any bookmaker) ---------------------------------
 
 export interface Competitor {
   id: string;
@@ -81,7 +88,8 @@ export interface MarketsData {
   [marketId: string]: MarketDescription;
 }
 
-// Market outcome names
+// -- Outcome label map --------------------------------------------------------
+
 export const OUTCOME_NAMES: { [key: string]: string } = {
   '1': 'Home',
   '2': 'Draw',
@@ -97,86 +105,35 @@ export const OUTCOME_NAMES: { [key: string]: string } = {
   '1715': 'Away',
 };
 
-export async function fetchPrematchData(includeAllEvents = true): Promise<PrematchData> {
-  // First get the version info
-  const versionResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/0`, {
-    headers: { 'Accept-Encoding': 'gzip, deflate' },
-    decompress: true,
-  });
-  const topVersions = versionResp.data.top_events_versions || [];
-  const restVersions = versionResp.data.rest_events_versions || [];
+// -- Stubs (replace with a real bookmaker implementation) ---------------------
 
-  if (topVersions.length === 0) {
-    throw new Error('No prematch versions available');
-  }
+const EMPTY_DATA: PrematchData = {
+  epoch: 0,
+  version: 0,
+  generated: 0,
+  sports: {},
+  categories: {},
+  tournaments: {},
+  events: {},
+};
 
-  // Get top events first
-  const dataResp = await axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/${topVersions[0]}`, {
-    headers: { 'Accept-Encoding': 'gzip, deflate' },
-    decompress: true,
-  });
-  const result: PrematchData = dataResp.data;
-
-  // Also fetch rest events if requested
-  if (includeAllEvents && restVersions.length > 0) {
-    const restPromises = restVersions.map((version: number) =>
-      axios.get(`${BASE_URL}/api/v4/prematch/brand/${BRAND_ID}/en/${version}`, {
-        headers: { 'Accept-Encoding': 'gzip, deflate' },
-        decompress: true,
-      }).catch(() => null) // Ignore errors for individual chunks
-    );
-
-    const restResponses = await Promise.all(restPromises);
-
-    for (const resp of restResponses) {
-      if (resp?.data) {
-        // Merge events, sports, categories, tournaments
-        if (resp.data.events) {
-          result.events = { ...result.events, ...resp.data.events };
-        }
-        if (resp.data.sports) {
-          result.sports = { ...result.sports, ...resp.data.sports };
-        }
-        if (resp.data.categories) {
-          result.categories = { ...result.categories, ...resp.data.categories };
-        }
-        if (resp.data.tournaments) {
-          result.tournaments = { ...result.tournaments, ...resp.data.tournaments };
-        }
-      }
-    }
-  }
-
-  return result;
+export async function fetchPrematchData(_includeAllEvents = true): Promise<PrematchData> {
+  // TODO: implement for your bookmaker
+  return EMPTY_DATA;
 }
 
 export async function fetchLiveData(): Promise<PrematchData> {
-  const versionResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/0`, {
-    headers: { 'Accept-Encoding': 'gzip, deflate' },
-    decompress: true,
-  });
-  const versions = versionResp.data.top_events_versions || [];
-
-  if (versions.length === 0) {
-    throw new Error('No live versions available');
-  }
-
-  const dataResp = await axios.get(`${BASE_URL}/api/v4/live/brand/${BRAND_ID}/en/${versions[0]}`, {
-    headers: { 'Accept-Encoding': 'gzip, deflate' },
-    decompress: true,
-  });
-  return dataResp.data;
+  // TODO: implement for your bookmaker
+  return EMPTY_DATA;
 }
 
 export async function fetchMarkets(): Promise<MarketsData> {
-  const resp = await axios.get(`${BASE_URL}/api/v3/descriptions/brand/${BRAND_ID}/markets/en`, {
-    headers: { 'Accept-Encoding': 'gzip, deflate' },
-    decompress: true,
-  });
-  return resp.data;
+  // TODO: implement for your bookmaker
+  return {};
 }
 
-// Popular sports IDs
+// -- Sport / market ID maps (adjust per bookmaker) ----------------------------
+
 export const SPORTS = {
   SOCCER: '1',
   BASKETBALL: '2',
@@ -191,14 +148,13 @@ export const SPORTS = {
   ESPORTS_LOL: '110',
 };
 
-// Main market IDs for different sports
 export const MAIN_MARKETS = {
-  '1x2': '1',          // 1X2 (soccer)
-  'winner': '186',     // Winner (esports, tennis)
-  'total': '18',       // Total goals
-  'handicap': '16',    // Asian handicap
-  'doubleChance': '10', // Double chance
-  'btts': '29',        // Both teams to score
-  'mapHandicap': '327', // Map handicap (esports)
-  'totalMaps': '328',  // Total maps (esports)
+  '1x2': '1',
+  'winner': '186',
+  'total': '18',
+  'handicap': '16',
+  'doubleChance': '10',
+  'btts': '29',
+  'mapHandicap': '327',
+  'totalMaps': '328',
 };
