@@ -1,6 +1,7 @@
 import { gotScraping } from 'got-scraping';
 
 const STAKE_API_URL = 'https://stake.ac/_api/graphql';
+const STAKE_PROXY_URL = 'http://D3gQ4slMag8gdvX:4mdgD7nZgPtb0dv@82.41.250.68:45336';
 
 // GraphQL Queries
 const SPORTS_LIST_QUERY = `
@@ -136,6 +137,7 @@ async function makeRequest(body: object): Promise<any> {
   const response = await gotScraping({
     url: STAKE_API_URL,
     method: 'POST',
+    proxyUrl: STAKE_PROXY_URL,
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
